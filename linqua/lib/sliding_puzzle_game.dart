@@ -44,20 +44,20 @@ class SlidingPuzzleGameScreen extends StatefulWidget {
 
 class _SlidingPuzzleGameScreenState extends State<SlidingPuzzleGameScreen> {
   final int _cols = 8;
-  final int _playableRows = 10;
-  final int _totalRows = 11;
-
-  List<GameBlock> _blocks = [];
-  List<GameBlock> _nextRowBlocks = [];
-
+  final int _playableRows = 10; 
+  final int _totalRows = 11; 
+  
+  List<GameBlock> _blocks = []; 
+  List<GameBlock> _nextRowBlocks = []; 
+  
   int _score = 0;
   int _bestScore = 0;
   bool _isGameOver = false;
   bool _isProcessing = false;
 
-  int _bombCount = 1;
+  int _bombCount = 1; 
   bool _isBombModeActive = false;
-  int _rowsSpawned = 0;
+  int _rowsSpawned = 0; 
 
   final List<Color> _blockColors = [
     Colors.teal.shade400,
@@ -82,7 +82,7 @@ class _SlidingPuzzleGameScreenState extends State<SlidingPuzzleGameScreen> {
   Future<void> _saveGameState() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt('sliding_best_score', _bestScore);
-
+    
     if (_isGameOver) {
       await prefs.remove('sliding_saved_game');
       return;
@@ -95,16 +95,16 @@ class _SlidingPuzzleGameScreenState extends State<SlidingPuzzleGameScreen> {
       'blocks': _blocks.map((b) => b.toJson()).toList(),
       'nextRowBlocks': _nextRowBlocks.map((b) => b.toJson()).toList(),
     };
-
+    
     await prefs.setString('sliding_saved_game', jsonEncode(gameState));
   }
 
   Future<void> _loadGameState() async {
     final prefs = await SharedPreferences.getInstance();
     _bestScore = prefs.getInt('sliding_best_score') ?? 0;
-
+    
     String? savedData = prefs.getString('sliding_saved_game');
-
+    
     if (savedData != null) {
       try {
         Map<String, dynamic> gameState = jsonDecode(savedData);
@@ -112,18 +112,18 @@ class _SlidingPuzzleGameScreenState extends State<SlidingPuzzleGameScreen> {
           _score = gameState['score'];
           _bombCount = gameState['bombCount'];
           _rowsSpawned = gameState['rowsSpawned'];
-
+          
           Iterable bList = gameState['blocks'];
           _blocks = List<GameBlock>.from(bList.map((m) => GameBlock.fromJson(m)));
-
+          
           Iterable nList = gameState['nextRowBlocks'];
           _nextRowBlocks = List<GameBlock>.from(nList.map((m) => GameBlock.fromJson(m)));
-
+          
           _isGameOver = false;
           _isProcessing = false;
         });
       } catch (e) {
-        _initFreshGame();
+        _initFreshGame(); 
       }
     } else {
       _initFreshGame();
@@ -140,14 +140,14 @@ class _SlidingPuzzleGameScreenState extends State<SlidingPuzzleGameScreen> {
       _isProcessing = false;
       _blocks.clear();
       _nextRowBlocks.clear();
-
+      
       _blocks.addAll(_createRowBlocks(9));
       _blocks.addAll(_createRowBlocks(8));
       _blocks.addAll(_createRowBlocks(7));
-
+      
       _nextRowBlocks = _createRowBlocks(_playableRows);
-
-      _applyGravityAndClearsSync();
+      
+      _applyGravityAndClearsSync(); 
     });
     _saveGameState();
   }
@@ -163,30 +163,30 @@ class _SlidingPuzzleGameScreenState extends State<SlidingPuzzleGameScreen> {
     List<GameBlock> newBlocks = [];
     int totalGaps;
     int maxWidth;
-
+    
     bool isEasyWave = (_score < 6000) ? (_rowsSpawned % 6 == 0) : (_rowsSpawned % 10 == 0);
 
     if (isEasyWave) {
-      totalGaps = 2;
-      maxWidth = 2;
+      totalGaps = 2; 
+      maxWidth = 2; 
     } else {
       if (_score < 1500) {
-        totalGaps = Random().nextInt(2) + 2;
-        maxWidth = 2;
+        totalGaps = Random().nextInt(2) + 2; 
+        maxWidth = 2; 
       } else if (_score < 3500) {
-        totalGaps = Random().nextInt(2) + 1;
+        totalGaps = Random().nextInt(2) + 1; 
         maxWidth = 3;
       } else if (_score < 6000) {
-        totalGaps = 1;
-        maxWidth = 4;
+        totalGaps = 1; 
+        maxWidth = 4; 
       } else {
         totalGaps = 1;
-        maxWidth = 4;
+        maxWidth = 4; 
       }
     }
 
     List<int> gapIndices = [];
-    int firstGap = Random().nextInt(_cols - 1);
+    int firstGap = Random().nextInt(_cols - 1); 
     gapIndices.add(firstGap);
 
     if (totalGaps == 2) {
@@ -196,7 +196,7 @@ class _SlidingPuzzleGameScreenState extends State<SlidingPuzzleGameScreen> {
 
     if (!isEasyWave && maxWidth >= 3 && gapIndices.length == 1 && _score < 6000) {
       if (firstGap < _cols - 1) {
-        gapIndices.add(firstGap + 1);
+        gapIndices.add(firstGap + 1); 
       }
     }
 
@@ -214,11 +214,11 @@ class _SlidingPuzzleGameScreenState extends State<SlidingPuzzleGameScreen> {
         currentWidth++;
       }
     }
-
+    
     if (currentWidth > 0) {
       newBlocks.addAll(_buildSegment(startX, yPos, currentWidth, maxWidth));
     }
-
+    
     return newBlocks;
   }
 
@@ -226,12 +226,11 @@ class _SlidingPuzzleGameScreenState extends State<SlidingPuzzleGameScreen> {
     List<GameBlock> segmentBlocks = [];
     int remaining = width;
     int currX = x;
-
     while (remaining > 0) {
       int w = remaining > maxW ? maxW : remaining;
-
+      
       if (w > 2 && Random().nextBool()) w -= 1;
-
+      
       segmentBlocks.add(
         GameBlock(
           id: DateTime.now().microsecondsSinceEpoch.toString() + Random().nextInt(10000).toString(),
@@ -241,7 +240,7 @@ class _SlidingPuzzleGameScreenState extends State<SlidingPuzzleGameScreen> {
           color: _blockColors[Random().nextInt(_blockColors.length)],
         )
       );
-
+      
       currX += w;
       remaining -= w;
     }
@@ -273,11 +272,11 @@ class _SlidingPuzzleGameScreenState extends State<SlidingPuzzleGameScreen> {
     bool localMoved;
     do {
       localMoved = false;
-      _blocks.sort((a, b) => b.y.compareTo(a.y));
-
+      _blocks.sort((a, b) => b.y.compareTo(a.y)); 
+      
       for (var block in _blocks) {
-        if (block.y >= _playableRows - 1) continue;
-
+        if (block.y >= _playableRows - 1) continue; 
+        
         bool canFall = true;
         for (int x = block.x; x < block.x + block.width; x++) {
           if (_isCellOccupied(x, block.y + 1)) {
@@ -285,15 +284,15 @@ class _SlidingPuzzleGameScreenState extends State<SlidingPuzzleGameScreen> {
             break;
           }
         }
-
+        
         if (canFall) {
           block.y += 1;
           localMoved = true;
           movedAny = true;
         }
       }
-    } while (localMoved);
-
+    } while (localMoved); 
+    
     return movedAny;
   }
 
@@ -309,45 +308,45 @@ class _SlidingPuzzleGameScreenState extends State<SlidingPuzzleGameScreen> {
 
     await Future.delayed(const Duration(milliseconds: 150));
     await _resolveGravityAndClearsAsync();
-
-    // Bomba sonrası tek satır kaldı kontrolü
+    
+    // Bomba sonrası tek satır kaldı mı kontrolü
     Set<int> uniqueRows = _blocks.map((b) => b.y).toSet();
     if (uniqueRows.length <= 1) {
       _spawnRowAndPushUp();
       await Future.delayed(const Duration(milliseconds: 250));
       await _resolveGravityAndClearsAsync();
     }
-
+    
     setState(() {
       _isProcessing = false;
     });
-
+    
     _saveGameState();
   }
 
   Future<void> _onTurnEnd(GameBlock block, int newX) async {
-    if (block.x == newX) return;
-
+    if (block.x == newX) return; 
+    
     setState(() {
       block.x = newX;
-      _isProcessing = true;
+      _isProcessing = true; 
     });
-
+    
     await Future.delayed(const Duration(milliseconds: 200));
     await _resolveGravityAndClearsAsync();
-
+    
     if (_isGameOver) {
       _saveGameState();
       return;
     }
-
-    // Satır ekle ve yukarı it
+    
+    // Satırı ekle ve yukarı it
     _spawnRowAndPushUp();
     await Future.delayed(const Duration(milliseconds: 250));
-
+    
     // Taşma sonrası oluşabilecek silinme ve düşmeleri çöz (Affedici mekanizma)
     await _resolveGravityAndClearsAsync();
-
+    
     // 1. ÖLÜM KONTROLÜ: Eğer düşmeler sonrası hala dışarıda blok varsa oyun biter
     if (_blocks.any((b) => b.y < 0)) {
       setState(() {
@@ -357,14 +356,14 @@ class _SlidingPuzzleGameScreenState extends State<SlidingPuzzleGameScreen> {
       _saveGameState();
       return;
     }
-
+    
     // 2. OTOMATİK DOLDURMA: Eğer aktif alanda sadece 1 satır kaldıysa hemen bir tane daha ekle
     Set<int> uniqueRows = _blocks.map((b) => b.y).toSet();
     if (uniqueRows.length <= 1) {
       _spawnRowAndPushUp();
       await Future.delayed(const Duration(milliseconds: 250));
       await _resolveGravityAndClearsAsync();
-
+      
       // İkinci itmeden sonra da taşma varsa (Çok nadir ihtimal)
       if (_blocks.any((b) => b.y < 0)) {
         setState(() {
@@ -372,33 +371,33 @@ class _SlidingPuzzleGameScreenState extends State<SlidingPuzzleGameScreen> {
         });
       }
     }
-
+    
     setState(() {
-      _isProcessing = false;
+      _isProcessing = false; 
     });
-
-    _saveGameState();
+    
+    _saveGameState(); 
   }
 
   Future<void> _resolveGravityAndClearsAsync() async {
     bool changed;
     do {
       changed = false;
-
+      
       bool moved = _applyGravityLoop();
       if (moved) {
         setState(() {});
-        await Future.delayed(const Duration(milliseconds: 250));
+        await Future.delayed(const Duration(milliseconds: 250)); 
         changed = true;
       }
-
+      
       List<int> fullRows = _getFullRows();
       if (fullRows.isNotEmpty) {
         setState(() {
           int oldScore = _score;
           _blocks.removeWhere((b) => fullRows.contains(b.y));
           _score += fullRows.length * 120;
-
+          
           if ((_score ~/ 5000) > (oldScore ~/ 5000)) {
             _bombCount++;
           }
@@ -407,11 +406,11 @@ class _SlidingPuzzleGameScreenState extends State<SlidingPuzzleGameScreen> {
             _bestScore = _score;
           }
         });
-
-        await Future.delayed(const Duration(milliseconds: 150));
+        
+        await Future.delayed(const Duration(milliseconds: 150)); 
         changed = true;
       }
-
+      
     } while (changed);
   }
 
@@ -421,7 +420,7 @@ class _SlidingPuzzleGameScreenState extends State<SlidingPuzzleGameScreen> {
         b.y -= 1;
       }
       for (var b in _nextRowBlocks) {
-        b.y = _playableRows - 1;
+        b.y = _playableRows - 1; 
         _blocks.add(b);
       }
       _nextRowBlocks = _createRowBlocks(_playableRows);
@@ -433,11 +432,11 @@ class _SlidingPuzzleGameScreenState extends State<SlidingPuzzleGameScreen> {
     do {
       changed = false;
       if (_applyGravityLoop()) changed = true;
-
+      
       List<int> fullRows = _getFullRows();
       if (fullRows.isNotEmpty) {
-        _blocks.removeWhere((b) => fullRows.contains(b.y));
-        changed = true;
+         _blocks.removeWhere((b) => fullRows.contains(b.y));
+         changed = true;
       }
     } while (changed);
   }
@@ -471,7 +470,7 @@ class _SlidingPuzzleGameScreenState extends State<SlidingPuzzleGameScreen> {
     required bool isPreview,
   }) {
     return AnimatedPositioned(
-      key: ValueKey(block.id),
+      key: ValueKey(block.id), 
       duration: isDragging ? Duration.zero : const Duration(milliseconds: 250),
       curve: Curves.easeOutQuad,
       left: (block.x * cellWidth) + (isDragging ? _dragOffset : 0),
@@ -497,7 +496,7 @@ class _SlidingPuzzleGameScreenState extends State<SlidingPuzzleGameScreen> {
               _dragOffset += details.delta.dx;
               double maxPixelOffset = (_maxDragX - block.x) * cellWidth;
               double minPixelOffset = (_minDragX - block.x) * cellWidth;
-
+              
               if (_dragOffset > maxPixelOffset) _dragOffset = maxPixelOffset;
               if (_dragOffset < minPixelOffset) _dragOffset = minPixelOffset;
             });
@@ -507,22 +506,22 @@ class _SlidingPuzzleGameScreenState extends State<SlidingPuzzleGameScreen> {
           if (_draggedBlock == block) {
             int gridShift = (_dragOffset / cellWidth).round();
             int targetX = block.x + gridShift;
-
+            
             setState(() {
               _draggedBlock = null;
               _dragOffset = 0;
             });
-
+            
             _onTurnEnd(block, targetX);
           }
         },
         child: Opacity(
-          opacity: isPreview ? 0.4 : 1.0,
+          opacity: isPreview ? 0.4 : 1.0, 
           child: Container(
-            margin: const EdgeInsets.all(2),
+            margin: const EdgeInsets.all(2), 
             decoration: BoxDecoration(
               color: block.color,
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(8), 
               boxShadow: _isBombModeActive && !isPreview ? [
                 BoxShadow(
                   color: Colors.redAccent.withOpacity(0.8),
@@ -549,7 +548,7 @@ class _SlidingPuzzleGameScreenState extends State<SlidingPuzzleGameScreen> {
                   ],
                 )
               ),
-              child: _isBombModeActive && !isPreview
+              child: _isBombModeActive && !isPreview 
                 ? const Center(child: Icon(Icons.crisis_alert_rounded, color: Colors.white70, size: 20))
                 : null,
             ),
@@ -564,7 +563,7 @@ class _SlidingPuzzleGameScreenState extends State<SlidingPuzzleGameScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
-      backgroundColor: Theme.of(context).colorScheme.surface,
+      backgroundColor: Theme.of(context).colorScheme.background,
       appBar: AppBar(
         title: const Text("Sliding Puzzle", style: TextStyle(fontWeight: FontWeight.bold)),
         centerTitle: true,
@@ -586,7 +585,7 @@ class _SlidingPuzzleGameScreenState extends State<SlidingPuzzleGameScreen> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 _buildScoreBox("SCORE", _score, isDark),
-
+                
                 GestureDetector(
                   onTap: () {
                     if (_bombCount > 0 && !_isProcessing && !_isGameOver) {
@@ -598,12 +597,12 @@ class _SlidingPuzzleGameScreenState extends State<SlidingPuzzleGameScreen> {
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                     decoration: BoxDecoration(
-                      color: _isBombModeActive
-                          ? Colors.red.shade500
+                      color: _isBombModeActive 
+                          ? Colors.red.shade500 
                           : (_bombCount > 0 ? Colors.red.withOpacity(0.15) : (isDark ? Colors.white10 : Colors.grey.shade200)),
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(
-                        color: _bombCount > 0 ? Colors.red.shade400 : Colors.transparent,
+                        color: _bombCount > 0 ? Colors.red.shade400 : Colors.transparent, 
                         width: 2
                       ),
                       boxShadow: _isBombModeActive ? [
@@ -613,21 +612,21 @@ class _SlidingPuzzleGameScreenState extends State<SlidingPuzzleGameScreen> {
                     child: Column(
                       children: [
                         Text("BOMB", style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
+                          fontSize: 12, 
+                          fontWeight: FontWeight.bold, 
                           color: _isBombModeActive ? Colors.white : (_bombCount > 0 ? Colors.red.shade700 : Colors.grey.shade500)
                         )),
                         const SizedBox(height: 4),
                         Row(
                           children: [
-                            Icon(Icons.local_fire_department_rounded,
-                              size: 20,
+                            Icon(Icons.local_fire_department_rounded, 
+                              size: 20, 
                               color: _isBombModeActive ? Colors.white : (_bombCount > 0 ? Colors.red.shade600 : Colors.grey.shade400)
                             ),
                             const SizedBox(width: 4),
                             Text(_bombCount.toString(), style: TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.w900,
+                              fontSize: 20, 
+                              fontWeight: FontWeight.w900, 
                               color: _isBombModeActive ? Colors.white : (_bombCount > 0 ? Colors.red.shade700 : Colors.grey.shade500)
                             )),
                           ],
@@ -636,19 +635,19 @@ class _SlidingPuzzleGameScreenState extends State<SlidingPuzzleGameScreen> {
                     ),
                   ),
                 ),
-
+                
                 _buildScoreBox("BEST", _bestScore, isDark, isBest: true),
               ],
             ),
           ),
-
+          
           Expanded(
             child: Center(
               child: LayoutBuilder(
                 builder: (context, constraints) {
                   double maxWidth = constraints.maxWidth * 0.9;
                   double cellWidth = maxWidth / _cols;
-                  double gridHeight = cellWidth * _totalRows;
+                  double gridHeight = cellWidth * _totalRows; 
 
                   return Container(
                     width: maxWidth,
@@ -657,7 +656,7 @@ class _SlidingPuzzleGameScreenState extends State<SlidingPuzzleGameScreen> {
                       color: isDark ? Colors.white10 : Colors.grey.shade200,
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
-                        color: _isBombModeActive ? Colors.red.shade400 : (isDark ? Colors.white24 : Colors.grey.shade400),
+                        color: _isBombModeActive ? Colors.red.shade400 : (isDark ? Colors.white24 : Colors.grey.shade400), 
                         width: _isBombModeActive ? 3 : 2
                       ),
                     ),
@@ -673,8 +672,8 @@ class _SlidingPuzzleGameScreenState extends State<SlidingPuzzleGameScreen> {
                             height: cellWidth,
                             child: Container(
                               decoration: BoxDecoration(
-                                color: isPreviewZone
-                                    ? (isDark ? Colors.black26 : Colors.black12)
+                                color: isPreviewZone 
+                                    ? (isDark ? Colors.black26 : Colors.black12) 
                                     : null,
                                 border: Border.all(color: isDark ? Colors.black12 : Colors.white54, width: 0.5),
                               ),
@@ -713,7 +712,7 @@ class _SlidingPuzzleGameScreenState extends State<SlidingPuzzleGameScreen> {
                                 color: _draggedBlock!.color.withOpacity(0.3),
                                 borderRadius: BorderRadius.circular(8),
                                 border: Border.all(
-                                  color: _draggedBlock!.color.withOpacity(0.5),
+                                  color: _draggedBlock!.color.withOpacity(0.5), 
                                   width: 2,
                                   style: BorderStyle.solid,
                                 ),
@@ -729,7 +728,7 @@ class _SlidingPuzzleGameScreenState extends State<SlidingPuzzleGameScreen> {
                             isPreview: false,
                           );
                         }),
-
+                        
                         ..._nextRowBlocks.map((block) {
                           return _buildBlockWidget(
                             block: block,
@@ -780,8 +779,8 @@ class _SlidingPuzzleGameScreenState extends State<SlidingPuzzleGameScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
       decoration: BoxDecoration(
-        color: isBest
-            ? Colors.amber.withOpacity(0.15)
+        color: isBest 
+            ? Colors.amber.withOpacity(0.15) 
             : (isDark ? Colors.white10 : Colors.grey.shade200),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: isBest ? Colors.amber.shade600 : Colors.transparent, width: 2),

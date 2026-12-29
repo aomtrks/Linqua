@@ -6,7 +6,7 @@ class WordCaptureContext {
   // Başlangıç stratejisini alıyoruz
   WordCaptureContext(this._strategy);
 
-  // İleride Premium'a geçince stratejiyi anında değiştirebilmek için
+  // İleride Premium'a geçince stratejiyi anında değiştirebilmek için:
   void setStrategy(WordCaptureStrategy newStrategy, Function(String) onWordCaptured) {
     _strategy.dispose(); // Eski stratejiyi kapat
     _strategy = newStrategy;

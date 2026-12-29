@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:linqua/word_model.dart';
+import '../lib/word_model.dart';
 
 void main() {
   group('WordCard & SM-2 Spaced Repetition Unit Tests', () {
