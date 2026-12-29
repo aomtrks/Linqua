@@ -7,11 +7,11 @@ final ValueNotifier<bool> themeNotifier = ValueNotifier(false);
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  
   final dbService = DatabaseService();
   await dbService.init();
-
   themeNotifier.value = dbService.isDarkMode();
-
+  
   runApp(const KelimeAvcisiApp());
 }
 
@@ -24,7 +24,7 @@ class KelimeAvcisiApp extends StatelessWidget {
       valueListenable: themeNotifier,
       builder: (context, isDark, child) {
         return MaterialApp(
-          title: 'Linqua - Kelime Avcısı',
+          title: 'Kelime Avcısı',
           debugShowCheckedModeBanner: false,
           themeMode: isDark ? ThemeMode.dark : ThemeMode.light,
           theme: ThemeData(

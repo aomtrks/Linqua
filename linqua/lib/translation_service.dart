@@ -1,16 +1,15 @@
 import 'dart:convert';
-import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:google_mlkit_translation/google_mlkit_translation.dart';
 import 'package:translator/translator.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
-import 'word_model.dart';
+import 'word_model.dart'; 
 
 class TranslationResult {
   final String text;
   final bool isOfflineFallback;
-  final String? correctedWord;
-  final List<WordMeaning>? meanings;
+  final String? correctedWord; 
+  final List<WordMeaning>? meanings; 
 
   TranslationResult({
     required this.text,
@@ -28,58 +27,26 @@ class TranslationService {
 
   TranslationService() {
     _modelManager = OnDeviceTranslatorModelManager();
+
     _enToTrTranslator = OnDeviceTranslator(
       sourceLanguage: TranslateLanguage.english,
       targetLanguage: TranslateLanguage.turkish,
     );
+
     _trToEnTranslator = OnDeviceTranslator(
       sourceLanguage: TranslateLanguage.turkish,
       targetLanguage: TranslateLanguage.english,
     );
   }
 
-  Future<bool> areModelsDownloaded() async {
-    final bool isEnglishDownloaded =
-        await _modelManager.isModelDownloaded(TranslateLanguage.english.bcpCode);
-    final bool isTurkishDownloaded =
-        await _modelManager.isModelDownloaded(TranslateLanguage.turkish.bcpCode);
-    return isEnglishDownloaded && isTurkishDownloaded;
-  }
-
   Future<void> ensureModelsDownloaded() async {
-    final bool isEnglishDownloaded =
-        await _modelManager.isModelDownloaded(TranslateLanguage.english.bcpCode);
-    final bool isTurkishDownloaded =
-        await _modelManager.isModelDownloaded(TranslateLanguage.turkish.bcpCode);
-
-    final List<Future<bool>> downloadTasks = [];
-
+    final bool isEnglishDownloaded = await _modelManager.isModelDownloaded(TranslateLanguage.english.bcpCode);
+    final bool isTurkishDownloaded = await _modelManager.isModelDownloaded(TranslateLanguage.turkish.bcpCode);
     if (!isEnglishDownloaded) {
-      debugPrint("ML Kit: İngilizce modeli indiriliyor (isWifiRequired: false)...");
-      downloadTasks.add(
-        _modelManager.downloadModel(
-          TranslateLanguage.english.bcpCode,
-          isWifiRequired: false,
-        ),
-      );
+      await _modelManager.downloadModel(TranslateLanguage.english.bcpCode);
     }
-
     if (!isTurkishDownloaded) {
-      debugPrint("ML Kit: Türkçe modeli indiriliyor (isWifiRequired: false)...");
-      downloadTasks.add(
-        _modelManager.downloadModel(
-          TranslateLanguage.turkish.bcpCode,
-          isWifiRequired: false,
-        ),
-      );
-    }
-
-    if (downloadTasks.isNotEmpty) {
-      final results = await Future.wait(downloadTasks);
-      if (results.any((success) => !success)) {
-        throw Exception("Çevrimdışı dil modelleri indirilemedi. İnternet bağlantınızı kontrol edin.");
-      }
-      debugPrint("ML Kit: Tüm dil modelleri başarıyla indirildi.");
+      await _modelManager.downloadModel(TranslateLanguage.turkish.bcpCode);
     }
   }
 
@@ -91,15 +58,11 @@ class TranslationService {
   }
 
   Future<bool> _hasInternetConnection() async {
-    try {
-      final dynamic connectivityResult = await Connectivity().checkConnectivity();
-      if (connectivityResult is List) {
-        return !connectivityResult.contains(ConnectivityResult.none);
-      }
-      return connectivityResult != ConnectivityResult.none;
-    } catch (_) {
+    final connectivityResult = await Connectivity().checkConnectivity();
+    if (connectivityResult.contains(ConnectivityResult.none)) {
       return false;
     }
+    return true;
   }
 
   Future<TranslationResult> translateText(String text, {bool isEnToTr = true}) async {
@@ -114,12 +77,11 @@ class TranslationService {
       try {
         final fromLang = isEnToTr ? 'en' : 'tr';
         final toLang = isEnToTr ? 'tr' : 'en';
+
         final bool isSingleWord = !processedText.contains(' ') && processedText.length > 1;
 
         final results = await Future.wait([
-          _onlineTranslator
-              .translate(processedText, from: fromLang, to: toLang)
-              .timeout(const Duration(milliseconds: 3500)),
+          _onlineTranslator.translate(processedText, from: fromLang, to: toLang),
           (isSingleWord && isEnToTr) ? _fetchSpellSuggestion(processedText) : Future.value(null),
           (isSingleWord) ? _fetchCombinedDictionary(processedText, isEnToTr) : Future.value(null),
         ]);
@@ -128,7 +90,7 @@ class TranslationService {
         final String? suggestion = results[1] as String?;
         final List<WordMeaning>? meanings = results[2] as List<WordMeaning>?;
 
-        String finalText = translation.text.trim();
+        String finalText = translation.text;
         if (finalText.isNotEmpty) {
           finalText = finalText[0].toUpperCase() + finalText.substring(1);
         }
@@ -149,7 +111,7 @@ class TranslationService {
 
   Future<String?> _fetchSpellSuggestion(String word) async {
     try {
-      final url = Uri.parse('https://api.datamuse.com/words?sp=${Uri.encodeComponent(word)}&max=1');
+      final url = Uri.parse('https://api.datamuse.com/words?sp=$word&max=1');
       final response = await http.get(url).timeout(const Duration(milliseconds: 2500));
 
       if (response.statusCode == 200) {
@@ -161,35 +123,38 @@ class TranslationService {
           }
         }
       }
-    } catch (_) {
+    } catch (e) {
       return null;
     }
     return null;
   }
 
+  // ÇİFT MOTORLU BİRLEŞTİRME ALGORİTMASI
   Future<List<WordMeaning>?> _fetchCombinedDictionary(String word, bool isEnToTr) async {
     final results = await Future.wait([
       _fetchGoogleDictionary(word, isEnToTr),
       isEnToTr ? _fetchFreeDictionaryMeanings(word) : Future.value(null),
     ]);
 
-    final List<WordMeaning>? googleData = results[0];
-    final List<WordMeaning>? freeDictData = results[1];
+    final List<WordMeaning>? googleData = results[0] as List<WordMeaning>?;
+    final List<WordMeaning>? freeDictData = results[1] as List<WordMeaning>?;
 
     if (googleData == null && freeDictData == null) return null;
 
-    final List<WordMeaning> mergedList = [];
-    final Set<String> foundPOS = {};
+    List<WordMeaning> mergedList = [];
+    Set<String> foundPOS = {};
 
+    // 1. Öncelik: Google'ın resmi ve istatistiksel Türkçe çevirileri
     if (googleData != null) {
-      for (final m in googleData) {
+      for (var m in googleData) {
         mergedList.add(m);
         foundPOS.add(m.partOfSpeech);
       }
     }
 
+    // 2. Öncelik: Google'ın kaçırdığı argo/ünlem gibi türleri Free Dictionary'den yamamak
     if (freeDictData != null) {
-      for (final m in freeDictData) {
+      for (var m in freeDictData) {
         if (!foundPOS.contains(m.partOfSpeech)) {
           mergedList.add(m);
           foundPOS.add(m.partOfSpeech);
@@ -204,44 +169,39 @@ class TranslationService {
     try {
       final sl = isEnToTr ? 'en' : 'tr';
       final tl = isEnToTr ? 'tr' : 'en';
-      final url = Uri.parse(
-        'https://translate.googleapis.com/translate_a/single?client=gtx&sl=$sl&tl=$tl&dt=bd&q=${Uri.encodeComponent(word)}',
-      );
-
+      final url = Uri.parse('https://translate.googleapis.com/translate_a/single?client=gtx&sl=$sl&tl=$tl&dt=bd&q=${Uri.encodeComponent(word)}');
       final response = await http.get(url).timeout(const Duration(milliseconds: 2500));
 
       if (response.statusCode == 200) {
         final List<dynamic> data = jsonDecode(response.body);
-
+        
         if (data.length > 1 && data[1] != null) {
           final List<dynamic> dict = data[1];
-          final List<WordMeaning> meaningsList = [];
+          List<WordMeaning> meaningsList = [];
 
-          for (final entry in dict) {
+          for (var entry in dict) {
             if (entry is List && entry.length >= 2) {
-              final String pos = entry[0].toString().toLowerCase();
-              final List<dynamic> terms = entry[1];
+              final String pos = entry[0].toString().toLowerCase(); 
+              final List<dynamic> terms = entry[1]; 
 
               if (terms.isNotEmpty && _isSupportedPOS(pos)) {
-                final String defTr = terms.map((e) => e.toString()).take(5).join(', ');
-
-                if (defTr.isNotEmpty) {
-                  meaningsList.add(
-                    WordMeaning(
-                      partOfSpeech: pos,
-                      partOfSpeechTr: _translatePOS(pos),
-                      definitionEn: isEnToTr ? "Sık kullanılan karşılıklar" : "Common translations",
-                      definitionTr: defTr[0].toUpperCase() + defTr.substring(1),
-                    ),
-                  );
-                }
+                final String defTr = terms.cast<String>().take(5).join(', ');
+                
+                meaningsList.add(
+                  WordMeaning(
+                    partOfSpeech: pos,
+                    partOfSpeechTr: _translatePOS(pos),
+                    definitionEn: isEnToTr ? "Sık kullanılan karşılıklar" : "Common translations", 
+                    definitionTr: defTr[0].toUpperCase() + defTr.substring(1),
+                  ),
+                );
               }
             }
           }
           return meaningsList.isNotEmpty ? meaningsList : null;
         }
       }
-    } catch (_) {
+    } catch (e) {
       return null;
     }
     return null;
@@ -256,24 +216,23 @@ class TranslationService {
         final List<dynamic> data = jsonDecode(response.body);
         if (data.isEmpty) return null;
 
-        final List<WordMeaning> meaningsList = [];
-        final Set<String> foundPOS = {};
+        List<WordMeaning> meaningsList = [];
+        Set<String> foundPOS = {};
 
-        for (final entry in data) {
+        for (var entry in data) {
           final List<dynamic> meaningsJson = entry['meanings'] ?? [];
-          for (final m in meaningsJson) {
+
+          for (var m in meaningsJson) {
             final String pos = m['partOfSpeech']?.toString().toLowerCase() ?? '';
             final List<dynamic> defs = m['definitions'] ?? [];
 
             if (defs.isNotEmpty && _isSupportedPOS(pos) && !foundPOS.contains(pos)) {
               final String defEn = defs[0]['definition']?.toString() ?? '';
-
+              
               if (defEn.isNotEmpty) {
-                final transResult = await _onlineTranslator
-                    .translate(defEn, from: 'en', to: 'tr')
-                    .timeout(const Duration(milliseconds: 2500));
-                String defTr = transResult.text.trim();
-
+                final transResult = await _onlineTranslator.translate(defEn, from: 'en', to: 'tr');
+                String defTr = transResult.text;
+                
                 if (defTr.isNotEmpty) {
                   defTr = defTr[0].toUpperCase() + defTr.substring(1);
                 }
@@ -286,7 +245,7 @@ class TranslationService {
                     definitionTr: defTr,
                   ),
                 );
-
+                
                 foundPOS.add(pos);
               }
             }
@@ -294,19 +253,17 @@ class TranslationService {
           }
           if (meaningsList.length >= 5) break;
         }
+
         return meaningsList.isNotEmpty ? meaningsList : null;
       }
-    } catch (_) {
+    } catch (e) {
       return null;
     }
     return null;
   }
 
   bool _isSupportedPOS(String pos) {
-    return const [
-      'noun', 'verb', 'adjective', 'adverb', 'pronoun',
-      'preposition', 'conjunction', 'idiom', 'interjection',
-    ].contains(pos);
+    return ['noun', 'verb', 'adjective', 'adverb', 'pronoun', 'preposition', 'conjunction', 'idiom', 'interjection'].contains(pos);
   }
 
   String _translatePOS(String pos) {
@@ -325,15 +282,10 @@ class TranslationService {
   }
 
   Future<TranslationResult> _performOfflineTranslation(String text, bool isEnToTr) async {
-    final bool ready = await areModelsDownloaded();
-    if (!ready) {
-      throw Exception("Çevrimdışı dil modelleri henüz indirilmedi.");
-    }
-
     final translator = isEnToTr ? _enToTrTranslator : _trToEnTranslator;
     final response = await translator.translateText(text);
 
-    String finalText = response.trim();
+    String finalText = response;
     if (finalText.isNotEmpty) {
       finalText = finalText[0].toUpperCase() + finalText.substring(1);
     }

@@ -6,7 +6,7 @@ plugins {
 }
 
 android {
-    namespace = "com.example.linqua"
+    namespace = "ozturkali.com.rw.linguaq"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 

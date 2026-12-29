@@ -31,7 +31,7 @@ class MainScreen extends StatefulWidget {
 class _MainScreenState extends State<MainScreen> {
   final DatabaseService _databaseService = DatabaseService();
   int _currentIndex = 0;
-  WordCaptureContext? _captureContext;
+  late WordCaptureContext _captureContext;
   final TranslationService _translationService = TranslationService();
   final FlutterTts _flutterTts = FlutterTts();
 
@@ -57,17 +57,6 @@ class _MainScreenState extends State<MainScreen> {
     _initializeApp();
   }
 
-  Future<void> _startCoreServices() async {
-    await _updateAndLoadStreak();
-    await _loadWordOfTheDay();
-    _loadStoredWords();
-
-    if (_captureContext == null) {
-      _captureContext = WordCaptureContext(ShareIntentCaptureStrategy());
-      _captureContext!.startListening(_handleCapturedWord);
-    }
-  }
-
   Future<void> _initializeApp() async {
     setState(() {
       _isInitializingModels = true;
@@ -76,43 +65,25 @@ class _MainScreenState extends State<MainScreen> {
 
     try {
       await _translationService.ensureModelsDownloaded().timeout(
-        const Duration(seconds: 90),
-        onTimeout: () => throw Exception(
-          "İndirme süresi aşıldı. İnternet hızınızı veya Google Play Hizmetleri'ni kontrol edin.",
-        ),
+        const Duration(minutes: 3),
+        onTimeout: () => throw Exception("İndirme süresi aşıldı, internet hızınızı kontrol edin."),
       );
-
-      await _startCoreServices();
-
-      if (mounted) {
-        setState(() {
-          _isInitializingModels = false;
-        });
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _initializationError =
-              "Çevrimdışı destek kütüphaneleri indirilirken bir sorun oluştu.\nLütfen internet bağlantınızı kontrol edin.\n\nHata Detayı: ${e.toString()}";
-        });
-      }
-    }
-  }
-
-  Future<void> _continueOnlineAndDownloadInBackground() async {
-    await _startCoreServices();
-
-    if (mounted) {
+      
+      await _updateAndLoadStreak();
+      await _loadWordOfTheDay();
+      _loadStoredWords();
+      
+      _captureContext = WordCaptureContext(ShareIntentCaptureStrategy());
+      _captureContext.startListening(_handleCapturedWord);
+      
       setState(() {
-        _initializationError = '';
         _isInitializingModels = false;
       });
+    } catch (e) {
+      setState(() {
+        _initializationError = "Çevrimdışı destek kütüphaneleri indirilirken bir sorun oluştu.\nLütfen internet bağlantınızı kontrol edin.\n\nHata Detayı: ${e.toString()}";
+      });
     }
-
-    // Modelleri arka planda sessizce indirmeyi sürdür
-    _translationService.ensureModelsDownloaded().catchError((Object e) {
-      debugPrint("Arka plan model indirme uyarısı: $e");
-    });
   }
 
   // --- SNAPCHAT TARZI GÜNLÜK SERİ (STREAK) ALGORİTMASI ---
@@ -490,7 +461,9 @@ class _MainScreenState extends State<MainScreen> {
 
   @override
   void dispose() {
-    _captureContext?.stopListening();
+    if (!_isInitializingModels && _initializationError.isEmpty) {
+      _captureContext.stopListening();
+    }
     _translationService.dispose();
     _flutterTts.stop();
     super.dispose();
@@ -502,7 +475,7 @@ class _MainScreenState extends State<MainScreen> {
 
     if (_initializationError.isNotEmpty) {
       return Scaffold(
-        backgroundColor: Theme.of(context).colorScheme.surface,
+        backgroundColor: Theme.of(context).colorScheme.background,
         body: Center(
           child: Padding(
             padding: const EdgeInsets.all(32.0),
@@ -519,12 +492,7 @@ class _MainScreenState extends State<MainScreen> {
                   onPressed: _initializeApp,
                   icon: const Icon(Icons.refresh_rounded),
                   label: const Text("Tekrar Dene"),
-                ),
-                const SizedBox(height: 12),
-                TextButton(
-                  onPressed: _continueOnlineAndDownloadInBackground,
-                  child: const Text("Şimdilik Çevrimiçi Devam Et"),
-                ),
+                )
               ],
             ),
           ),
@@ -534,32 +502,24 @@ class _MainScreenState extends State<MainScreen> {
 
     if (_isInitializingModels) {
       return Scaffold(
-        backgroundColor: Theme.of(context).colorScheme.surface,
+        backgroundColor: Theme.of(context).colorScheme.background,
         body: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(32.0),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const CircularProgressIndicator(),
-                const SizedBox(height: 32),
-                Text("Sisteme Hazırlanıyor...", style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary)),
-                const SizedBox(height: 12),
-                Text("Çevrimdışı dil modelleri indiriliyor.\nBu işlem sadece ilk açılışta yapılır,\nlütfen bekleyin (Yaklaşık 30MB).", textAlign: TextAlign.center, style: TextStyle(color: isDark ? Colors.white54 : Colors.grey.shade600, height: 1.5)),
-                const SizedBox(height: 28),
-                TextButton(
-                  onPressed: _continueOnlineAndDownloadInBackground,
-                  child: const Text("Çevrimiçi Devam Et (Arka Planda İndir)"),
-                ),
-              ],
-            ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const CircularProgressIndicator(),
+              const SizedBox(height: 32),
+              Text("Sisteme Hazırlanıyor...", style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary)),
+              const SizedBox(height: 12),
+              Text("Çevrimdışı dil modelleri indiriliyor.\nBu işlem sadece ilk açılışta yapılır,\nlütfen bekleyin (Yaklaşık 30MB).", textAlign: TextAlign.center, style: TextStyle(color: isDark ? Colors.white54 : Colors.grey.shade600, height: 1.5)),
+            ],
           ),
         ),
       );
     }
 
     return Scaffold(
-      backgroundColor: Theme.of(context).colorScheme.surface,
+      backgroundColor: Theme.of(context).colorScheme.background,
       drawer: Drawer(
         backgroundColor: Theme.of(context).colorScheme.surface,
         child: ListView(
